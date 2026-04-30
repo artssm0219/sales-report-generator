@@ -12,6 +12,11 @@ class ReportError(Exception):
     """入力データやレポート生成条件が不正な場合のエラー。"""
 
 
+def is_blank(series):
+    text_values = series.astype("string").str.strip()
+    return series.isna() | text_values.eq("").fillna(False)
+
+
 def load_sales_csv(input_path):
     input_path = Path(input_path)
     if not input_path.exists():
@@ -33,12 +38,38 @@ def validate_sales_data(df):
         )
 
     validated_df = df.copy()
+
+    if is_blank(validated_df["date"]).any():
+        raise ReportError("date は空欄にできません。")
+
+    date_values = validated_df["date"].astype("string").str.strip()
+    valid_date_format = date_values.str.fullmatch(r"\d{4}-\d{2}-\d{2}")
+    parsed_dates = pd.to_datetime(date_values, format="%Y-%m-%d", errors="coerce")
+    if (~valid_date_format.fillna(False) | parsed_dates.isna()).any():
+        raise ReportError("date は YYYY-MM-DD 形式の有効な日付を指定してください。")
+    validated_df["date"] = parsed_dates.dt.strftime("%Y-%m-%d")
+
+    if is_blank(validated_df["product"]).any():
+        raise ReportError("product は空欄にできません。")
+    validated_df["product"] = validated_df["product"].astype("string").str.strip()
+
     for column in ["quantity", "unit_price"]:
         numeric_values = pd.to_numeric(validated_df[column], errors="coerce")
         invalid_rows = numeric_values.isna()
         if invalid_rows.any():
             raise ReportError(f"{column} には数値を指定してください。")
         validated_df[column] = numeric_values
+
+    quantity_values = validated_df["quantity"].astype("string").str.strip()
+    if (
+        ~quantity_values.str.fullmatch(r"\d+").fillna(False)
+        | (validated_df["quantity"] < 0)
+    ).any():
+        raise ReportError("quantity には0以上の整数を指定してください。")
+    validated_df["quantity"] = validated_df["quantity"].astype("int64")
+
+    if (validated_df["unit_price"] < 0).any():
+        raise ReportError("unit_price には0以上の数値を指定してください。")
 
     return validated_df
 

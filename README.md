@@ -11,12 +11,12 @@
 - CSVの読み込み、集計、CSV出力には `pandas` を使う
 - Excelレポートの出力には `openpyxl` を使う
 - 入力CSVの必須列を検証し、不足がある場合は日本語で分かりやすくエラー表示する
-- `quantity` と `unit_price` は数値として扱い、数値に変換できない値がある場合はエラーにする
+- `quantity` は0以上の整数、`unit_price` は0以上の数値として扱い、条件を満たさない値がある場合はエラーにする
 - `amount = quantity * unit_price` を計算し、商品別・日付別の集計に使用する
 - 生成物は指定された出力フォルダにまとめて出力する
 - 実装後は `pytest` で主要な正常系・異常系を確認する
 
-## 作成するファイル構成案
+## 現在のファイル構成
 
 ```text
 sales-report-generator/
@@ -80,7 +80,15 @@ python3 src/generate_report.py --input examples/input/sales.csv --output-dir out
 | `quantity` | 数量 | `3` |
 | `unit_price` | 単価 | `120` |
 
-`quantity` と `unit_price` は数値である必要があります。
+入力値の前提:
+
+- `date` は `YYYY-MM-DD` 形式の有効な日付である必要があります
+- `date` は空欄にできません
+- `product` は空欄にできません
+- `quantity` は0以上の整数である必要があります
+- `unit_price` は0以上の数値である必要があります
+- `unit_price` は小数を指定できます
+- 返品、割引、負の数量、負の単価は扱いません
 
 ## 入力CSVの例
 
@@ -198,6 +206,21 @@ date,product,quantity,unit_price
 エラー: quantity には数値を指定してください。
 ```
 
+### `quantity` が負数または小数
+
+例:
+
+```csv
+date,product,quantity,unit_price
+2026-04-01,Apple,-1,120
+```
+
+想定エラー:
+
+```text
+エラー: quantity には0以上の整数を指定してください。
+```
+
 ### `unit_price` が数値でない
 
 例:
@@ -211,6 +234,51 @@ date,product,quantity,unit_price
 
 ```text
 エラー: unit_price には数値を指定してください。
+```
+
+### `unit_price` が負数
+
+例:
+
+```csv
+date,product,quantity,unit_price
+2026-04-01,Apple,3,-120
+```
+
+想定エラー:
+
+```text
+エラー: unit_price には0以上の数値を指定してください。
+```
+
+### `date` が `YYYY-MM-DD` 形式ではない
+
+例:
+
+```csv
+date,product,quantity,unit_price
+2026/04/01,Apple,3,120
+```
+
+想定エラー:
+
+```text
+エラー: date は YYYY-MM-DD 形式の有効な日付を指定してください。
+```
+
+### `date` または `product` が空欄
+
+例:
+
+```csv
+date,product,quantity,unit_price
+2026-04-01,,3,120
+```
+
+想定エラー:
+
+```text
+エラー: product は空欄にできません。
 ```
 
 ### 入力CSVファイルが存在しない
@@ -243,5 +311,10 @@ python3 -m pytest
 - `summary_by_date.csv` が出力される
 - `sales_report.xlsx` が出力される
 - 必須列が不足している場合にエラーになる
+- `date` が空欄の場合にエラーになる
+- `product` が空欄の場合にエラーになる
+- `date` が `YYYY-MM-DD` 形式ではない場合にエラーになる
 - `quantity` が数値でない場合にエラーになる
+- `quantity` が負数または小数の場合にエラーになる
 - `unit_price` が数値でない場合にエラーになる
+- `unit_price` が負数の場合にエラーになる
