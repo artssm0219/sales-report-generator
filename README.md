@@ -2,76 +2,60 @@
 
 売上データCSVを読み込み、商品別・日付別に集計して、CSVとExcelレポートを出力するCLIツールです。
 
-このREADMEでは、ツールの仕様、インストール手順、実行方法、テスト方法を整理します。
+Python 3.10以上を想定しています。
 
-## 実装方針
+## 概要
 
-- PythonでCLIツールとして実装する
-- CLI引数の解析には `argparse` を使う
-- CSVの読み込み、集計、CSV出力には `pandas` を使う
-- Excelレポートの出力には `openpyxl` を使う
-- 入力CSVの必須列を検証し、不足がある場合は日本語で分かりやすくエラー表示する
-- `quantity` は0以上の整数、`unit_price` は0以上の数値として扱い、条件を満たさない値がある場合はエラーにする
-- `amount = quantity * unit_price` を計算し、商品別・日付別の集計に使用する
-- 生成物は指定された出力フォルダにまとめて出力する
-- 実装後は `pytest` で主要な正常系・異常系を確認する
+このツールは、日々の売上明細CSVから以下のレポートを生成します。
 
-## 現在のファイル構成
+- 商品別の合計数量・合計売上
+- 日付別の合計数量・合計売上
+- CSV形式の集計ファイル
+- Excel形式の集計レポート
+
+売上金額は、各行ごとに以下の式で計算します。
 
 ```text
-sales-report-generator/
-├── README.md
-├── AGENTS.md
-├── .gitignore
-├── requirements.txt
-├── src/
-│   └── generate_report.py
-├── tests/
-│   └── test_generate_report.py
-└── examples/
-    └── input/
-        └── sales.csv
+amount = quantity * unit_price
 ```
 
-各ファイルの役割:
+## 特徴
 
-- `requirements.txt`: 利用するPythonパッケージを定義する
-- `src/generate_report.py`: CLI引数の解析、CSV読み込み、検証、集計、ファイル出力を担当する
-- `tests/test_generate_report.py`: 集計処理とエラー処理のテストを置く
-- `examples/input/sales.csv`: 動作確認用の入力CSV例を置く
+- `--input` で入力CSVを指定できます
+- `--output-dir` で出力フォルダを指定できます
+- 出力フォルダが存在しない場合は自動作成します
+- 入力CSVの必須列と値の形式を検証します
+- 入力エラーは日本語で表示します
+- CSVとExcelの両方でレポートを出力します
+- `pytest` によるテストを用意しています
 
-## インストール手順
+## Quick Start
 
-仮想環境を作成して、必要なパッケージをインストールします。
+以下の手順で、サンプルCSVからレポートを生成できます。
 
 ```bash
+git clone <repository-url>
+cd sales-report-generator
 python3 -m venv .venv
 source .venv/bin/activate
-python3 -m pip install -r requirements.txt
-```
-
-## CLI仕様
-
-```bash
-python3 src/generate_report.py --input <入力CSV> --output-dir <出力フォルダ>
-```
-
-引数:
-
-| 引数 | 必須 | 説明 |
-| --- | --- | --- |
-| `--input` | 必須 | 読み込む売上データCSVのパス |
-| `--output-dir` | 必須 | 集計結果を出力するフォルダのパス |
-
-実行例:
-
-```bash
+pip install -r requirements.txt
 python3 src/generate_report.py --input examples/input/sales.csv --output-dir output
+ls output
 ```
 
-## 入力CSV仕様
+実行後、`output/` に以下のファイルが作成されます。
 
-入力CSVには、以下の列が必要です。
+```text
+summary_by_product.csv
+summary_by_date.csv
+sales_report.xlsx
+```
+
+## 入力CSVの前提
+
+入力CSVにはヘッダー行が必要です。カンマ区切りCSVを想定しており、文字コードはUTF-8を推奨します。
+
+必須列は以下の4つです。
 
 | 列名 | 説明 | 例 |
 | --- | --- | --- |
@@ -80,7 +64,7 @@ python3 src/generate_report.py --input examples/input/sales.csv --output-dir out
 | `quantity` | 数量 | `3` |
 | `unit_price` | 単価 | `120` |
 
-入力値の前提:
+入力値のルールは以下です。
 
 - `date` は `YYYY-MM-DD` 形式の有効な日付である必要があります
 - `date` は空欄にできません
@@ -89,8 +73,9 @@ python3 src/generate_report.py --input examples/input/sales.csv --output-dir out
 - `unit_price` は0以上の数値である必要があります
 - `unit_price` は小数を指定できます
 - 返品、割引、負の数量、負の単価は扱いません
+- 余分な列がある場合、エラーにはせず集計では使用しません
 
-## 入力CSVの例
+入力CSVの例:
 
 ```csv
 date,product,quantity,unit_price
@@ -100,22 +85,9 @@ date,product,quantity,unit_price
 2026-04-02,Orange,4,150
 ```
 
-各行について、以下のように売上金額を計算します。
+## 出力内容
 
-```text
-amount = quantity * unit_price
-```
-
-例:
-
-```text
-Apple の 2026-04-01 の売上 = 3 * 120 = 360
-```
-
-## 出力仕様
-
-指定された出力フォルダに、以下の3ファイルを出力します。
-出力フォルダが存在しない場合は、自動で作成します。
+指定した出力フォルダに、以下の3ファイルを出力します。
 
 ```text
 output/
@@ -124,11 +96,11 @@ output/
 └── sales_report.xlsx
 ```
 
+`output/` は生成物用のフォルダで、Git管理対象から除外しています。
+
 ### summary_by_product.csv
 
-商品別に、合計数量と合計売上を集計します。
-
-出力列:
+商品別に、合計数量と合計売上を集計したCSVです。
 
 | 列名 | 説明 |
 | --- | --- |
@@ -147,9 +119,7 @@ Orange,4,600
 
 ### summary_by_date.csv
 
-日付別に、合計数量と合計売上を集計します。
-
-出力列:
+日付別に、合計数量と合計売上を集計したCSVです。
 
 | 列名 | 説明 |
 | --- | --- |
@@ -167,12 +137,44 @@ date,total_quantity,total_sales
 
 ### sales_report.xlsx
 
-Excelファイルには、以下のシートを作成します。
+Excel形式の集計レポートです。
 
 | シート名 | 内容 |
 | --- | --- |
 | `SummaryByProduct` | 商品別集計 |
 | `SummaryByDate` | 日付別集計 |
+
+各シートの列構成は、対応するCSVファイルと同じです。
+
+## 使い方
+
+基本コマンド:
+
+```bash
+python3 src/generate_report.py --input <入力CSV> --output-dir <出力フォルダ>
+```
+
+引数:
+
+| 引数 | 必須 | 説明 |
+| --- | --- | --- |
+| `--input` | 必須 | 読み込む売上データCSVのパス |
+| `--output-dir` | 必須 | 集計結果を出力するフォルダのパス |
+
+実行例:
+
+```bash
+python3 src/generate_report.py --input examples/input/sales.csv --output-dir output
+```
+
+成功すると、出力したファイルのパスが表示されます。
+
+```text
+レポートを出力しました。
+- output/summary_by_product.csv
+- output/summary_by_date.csv
+- output/sales_report.xlsx
+```
 
 ## エラーになるケース
 
@@ -191,9 +193,46 @@ date,product,quantity
 エラー: 入力CSVに必要な列がありません: unit_price
 ```
 
-### `quantity` が数値でない
+### `date` が空欄
 
-例:
+```csv
+date,product,quantity,unit_price
+,Apple,3,120
+```
+
+想定エラー:
+
+```text
+エラー: date は空欄にできません。
+```
+
+### `date` が `YYYY-MM-DD` 形式ではない
+
+```csv
+date,product,quantity,unit_price
+2026/04/01,Apple,3,120
+```
+
+想定エラー:
+
+```text
+エラー: date は YYYY-MM-DD 形式の有効な日付を指定してください。
+```
+
+### `product` が空欄
+
+```csv
+date,product,quantity,unit_price
+2026-04-01,,3,120
+```
+
+想定エラー:
+
+```text
+エラー: product は空欄にできません。
+```
+
+### `quantity` が数値でない
 
 ```csv
 date,product,quantity,unit_price
@@ -208,8 +247,6 @@ date,product,quantity,unit_price
 
 ### `quantity` が負数または小数
 
-例:
-
 ```csv
 date,product,quantity,unit_price
 2026-04-01,Apple,-1,120
@@ -222,8 +259,6 @@ date,product,quantity,unit_price
 ```
 
 ### `unit_price` が数値でない
-
-例:
 
 ```csv
 date,product,quantity,unit_price
@@ -238,8 +273,6 @@ date,product,quantity,unit_price
 
 ### `unit_price` が負数
 
-例:
-
 ```csv
 date,product,quantity,unit_price
 2026-04-01,Apple,3,-120
@@ -251,39 +284,7 @@ date,product,quantity,unit_price
 エラー: unit_price には0以上の数値を指定してください。
 ```
 
-### `date` が `YYYY-MM-DD` 形式ではない
-
-例:
-
-```csv
-date,product,quantity,unit_price
-2026/04/01,Apple,3,120
-```
-
-想定エラー:
-
-```text
-エラー: date は YYYY-MM-DD 形式の有効な日付を指定してください。
-```
-
-### `date` または `product` が空欄
-
-例:
-
-```csv
-date,product,quantity,unit_price
-2026-04-01,,3,120
-```
-
-想定エラー:
-
-```text
-エラー: product は空欄にできません。
-```
-
 ### 入力CSVファイルが存在しない
-
-例:
 
 ```bash
 python3 src/generate_report.py --input missing.csv --output-dir output
@@ -295,7 +296,51 @@ python3 src/generate_report.py --input missing.csv --output-dir output
 エラー: 入力CSVファイルが見つかりません: missing.csv
 ```
 
-## テスト方針
+## 制限事項
+
+- 返品、割引、負の数量、負の単価は扱いません
+- 通貨換算や税計算は行いません
+- グラフやピボットテーブルは生成しません
+- 入力CSVの列名は `date`, `product`, `quantity`, `unit_price` に一致している必要があります
+- Excel出力は集計表のみで、装飾やセル幅調整は行いません
+
+## 開発者向け
+
+現在のファイル構成:
+
+```text
+sales-report-generator/
+├── README.md
+├── AGENTS.md
+├── .gitignore
+├── requirements.txt
+├── requirements-dev.txt
+├── src/
+│   └── generate_report.py
+├── tests/
+│   └── test_generate_report.py
+└── examples/
+    └── input/
+        └── sales.csv
+```
+
+各ファイルの役割:
+
+- `requirements.txt`: 実行に必要なPythonパッケージ
+- `requirements-dev.txt`: 開発・テストに必要なPythonパッケージ
+- `src/generate_report.py`: CLI引数の解析、CSV読み込み、検証、集計、ファイル出力
+- `tests/test_generate_report.py`: 集計処理とエラー処理のテスト
+- `examples/input/sales.csv`: 動作確認用の入力CSV
+
+開発用依存パッケージのインストール:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+```
+
+## テスト方法
 
 以下のコマンドでテストを実行します。
 
@@ -303,18 +348,12 @@ python3 src/generate_report.py --input missing.csv --output-dir output
 python3 -m pytest
 ```
 
-少なくとも以下を `pytest` で確認します。
+テスト成功例:
 
-- 正しいCSVを入力した場合に、商品別集計が期待どおりになる
-- 正しいCSVを入力した場合に、日付別集計が期待どおりになる
-- `summary_by_product.csv` が出力される
-- `summary_by_date.csv` が出力される
-- `sales_report.xlsx` が出力される
-- 必須列が不足している場合にエラーになる
-- `date` が空欄の場合にエラーになる
-- `product` が空欄の場合にエラーになる
-- `date` が `YYYY-MM-DD` 形式ではない場合にエラーになる
-- `quantity` が数値でない場合にエラーになる
-- `quantity` が負数または小数の場合にエラーになる
-- `unit_price` が数値でない場合にエラーになる
-- `unit_price` が負数の場合にエラーになる
+```text
+collected 13 items
+
+tests/test_generate_report.py .............                              [100%]
+
+13 passed
+```
